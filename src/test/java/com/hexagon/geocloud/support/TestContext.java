@@ -1,5 +1,8 @@
 package com.hexagon.geocloud.support;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hexagon.geocloud.api.GraphQLClient;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
@@ -11,6 +14,7 @@ import io.cucumber.java.Scenario;
 import java.util.Locale;
 
 public final class TestContext {
+    private static final ObjectMapper JSON = new ObjectMapper();
     private Playwright playwright;
     private Browser browser;
     private BrowserContext browserContext;
@@ -47,20 +51,51 @@ public final class TestContext {
         screenshotIndex = 0;
     }
 
-    public void attachRequestTiming(GraphQLClient.Result result) {
+    public void attachApiResponse(GraphQLClient.Result result) {
         String report = String.format(Locale.ROOT, """
                 GraphQL operation: %s
                 HTTP status: %d
                 Request sent (UTC): %s
                 Response received (UTC): %s
                 Round-trip time: %.3f ms
+                Response body (JSON): attached separately; authentication values are redacted.
                 """,
                 result.operationName(),
                 result.statusCode(),
                 result.sentAt(),
                 result.receivedAt(),
                 result.elapsedNanos() / 1_000_000.0);
-        scenario.attach(report, "text/plain", "API timing - " + result.operationName());
+        scenario.attach(report, "text/plain", "API exchange - " + result.operationName());
+        JsonNode response = result.body().deepCopy();
+        redactSecrets(response);
+        try {
+            scenario.attach(JSON.writerWithDefaultPrettyPrinter().writeValueAsString(response),
+                    "text/plain", "API response JSON - " + result.operationName());
+        } catch (Exception exception) {
+            throw new IllegalStateException("Could not format the GraphQL response for the test report", exception);
+        }
+    }
+
+    public void attachValidation(String checkpoint, String status, String details) {
+        scenario.attach(String.format("%s: %s%n%s", status, checkpoint, details),
+                "text/plain", "API validation - " + checkpoint);
+    }
+
+    private static void redactSecrets(JsonNode node) {
+        if (node.isObject()) {
+            ObjectNode object = (ObjectNode) node;
+            object.fields().forEachRemaining(entry -> {
+                String fieldName = entry.getKey().toLowerCase(Locale.ROOT);
+                if (fieldName.equals("auth") || fieldName.equals("authorization")
+                        || fieldName.equals("signature") || fieldName.equals("token")) {
+                    object.put(entry.getKey(), "[REDACTED]");
+                } else {
+                    redactSecrets(entry.getValue());
+                }
+            });
+        } else if (node.isArray()) {
+            node.forEach(TestContext::redactSecrets);
+        }
     }
 
     public void attachScreenshot() {

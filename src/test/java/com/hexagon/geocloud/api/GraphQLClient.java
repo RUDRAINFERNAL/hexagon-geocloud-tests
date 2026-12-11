@@ -50,14 +50,6 @@ public final class GraphQLClient {
         return new Result(operationName, responseBody, resp.statusCode(), sentAt, receivedAt, elapsedNanos);
     }
 
-    public static String extractSignature(JsonNode response) {
-        JsonNode auth = response.path("data").path("sharedGroupedAsset").path("auth");
-        if (!auth.isTextual() || auth.asText().isBlank()) {
-            throw new IllegalStateException("No auth signature in response: " + response);
-        }
-        return auth.asText();
-    }
-
     public record Result(
             String operationName,
             JsonNode body,

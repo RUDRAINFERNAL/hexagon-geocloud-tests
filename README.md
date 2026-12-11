@@ -24,6 +24,17 @@ For the API scenarios, the test first calls `sharedGroupedAsset` without authent
 - **Sharing code:** The expected code must appear exactly once. Its expiry must match the configured fixture value and be in the future.
 - **Diagnostics:** Assertions identify the relevant measurement, point, or coordinate when a response is malformed or an expected value differs.
 
+### API report details
+
+Each API request adds an exchange summary and a formatted JSON response attachment to the Cucumber scenario. The response is the payload received from GraphQL; `auth`, `authorization`, `signature`, and `token` fields are redacted before attaching it. The exchange summary includes the operation name, HTTP status, send/receive timestamps, and client-observed round-trip time. No authorization header or signature value is reported.
+
+The API `Then` steps add individual validation attachments as they execute. Each attachment is marked **PASS** or **FAIL**, names the exact GraphQL JSON path being checked, and includes the expected value/rule and actual value where useful. These appear under the relevant `Then` step in the report; HTTP/GraphQL envelope checks are attached under the request `When` step. The checks cover:
+
+- HTTP 200, JSON object response, absence of GraphQL errors, and non-null `data`.
+- For authentication: the returned type and asset ID, and presence of a non-empty signature (the signature itself is never shown).
+- For measurements: `data.asset` has type `GroupedAssetOutput` and the configured ID; `data.asset.measurementAnnotations` has exactly two entries; their `title` values are non-empty, unique strings matching `measurement1` and `measurement2`; each `data.points` array contains two points; and all four points' X/Y/Z values are finite numbers matching their fixtures within `1e-9`.
+- For sharing codes: `data.asset.sharingCodes` is an array of entries with string `sharingCodeId` fields; the configured code occurs exactly once; its `expireAt` is a non-empty string equal to the configured timestamp; and the timestamp is later than the current time.
+
 ## Prerequisites
 
 - **JDK 25 or newer.** The compiler is configured with `--release 25`.
