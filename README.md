@@ -17,6 +17,13 @@ The grouped asset ID and sharing code are the public test values from the assign
 
 For the API scenarios, the test first calls `sharedGroupedAsset` without authentication, reads `data.sharedGroupedAsset.auth`, then sends the signature as `Authorization: Signature <signature>` on subsequent GraphQL requests. Assertions check the response type, GraphQL errors, HTTP status, and requested data; HTTP 200 by itself is not treated as a successful GraphQL result.
 
+## Validation approach
+
+- **UI:** Measurement rows are scoped to the Measurements list and matched to their exact names, so validation does not depend on display order. The suite checks the expected row count and exact distance text for each measurement.
+- **API measurements:** The response must have the expected JSON structure, exactly the two expected unique measurement titles, and two points per measurement. Each point must provide finite numeric X, Y, and Z coordinates that match the fixture within `1e-9`.
+- **Sharing code:** The expected code must appear exactly once. Its expiry must match the configured fixture value and be in the future.
+- **Diagnostics:** Assertions identify the relevant measurement, point, or coordinate when a response is malformed or an expected value differs.
+
 ## Prerequisites
 
 - **JDK 25 or newer.** The compiler is configured with `--release 25`.
